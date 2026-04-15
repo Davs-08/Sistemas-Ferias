@@ -1,0 +1,98 @@
+{
+  "roles": [
+    {
+      "key": "gerente",
+      "name": "Gerente",
+      "canRequest": true,
+      "canApprove": false,
+      "canManageEmployees": true,
+      "canManageUsers": false
+    },
+    {
+      "key": "diretor",
+      "name": "Diretor",
+      "canRequest": true,
+      "canApprove": true,
+      "canManageEmployees": true,
+      "canManageUsers": false
+    },
+    {
+      "key": "secretaria_executiva",
+      "name": "Secretaria Executiva",
+      "canRequest": true,
+      "canApprove": true,
+      "canManageEmployees": true,
+      "canManageUsers": false
+    },
+    {
+      "key": "manager",
+      "name": "Manager",
+      "canRequest": true,
+      "canApprove": true,
+      "canManageEmployees": true,
+      "canManageUsers": true
+    }
+  ],
+  "users": [
+    {
+      "matricula": "9104289",
+      "password_hash": "fca0d1af034da2b06106c20bc373d912755bba5cfd38ebbf75473240d7a52538",
+      "role_key": "manager",
+      "ativo": true
+    },
+    {
+      "matricula": "206580",
+      "password_hash": "8487dab171cf4ff6f20691c4a1881ba59cb78d9935b8c835a8bc467cae39687f",
+      "role_key": "manager",
+      "ativo": true
+    },
+    {
+      "matricula": "916286",
+      "password_hash": "e8d3c475dbcd326d0f4b8bfd74aca63f956523e6e137e9ce1b6a3507811d0004",
+      "role_key": "manager",
+      "ativo": true
+    },
+    {
+      "matricula": "209040",
+      "password_hash": "834aed565a1d429748c0345cc99a5cd2b25ac55821bde447cfc336fe991fa923",
+      "role_key": "manager",
+      "ativo": true
+    },
+    {
+      "matricula": "592028",
+      "password_hash": "8af94db261aa8014ce0292b10c286912c960b7332f0bb4f3bfdd071c1afbf5cb",
+      "role_key": "diretor",
+      "ativo": true
+    },
+    {
+      "matricula": "591657",
+      "password_hash": "14c129ddd78c1028e0d3c2026967db72ec4649c5ae7c000aa0f22bc94c107dd3",
+      "role_key": "gerente",
+      "ativo": true
+    },
+    {
+      "matricula": "916916",
+      "password_hash": "044b25cf23455dffd747f4df61237d06458da6c687a19e9f8912db3cba82fc0a",
+      "role_key": "gerente",
+      "ativo": true
+    },
+    {
+      "matricula": "591742",
+      "password_hash": "edfd6e0a2b332e669a013e0702a4b62f6a2732e2f8863035177f8054b936bc4f",
+      "role_key": "secretaria_executiva",
+      "ativo": true
+    },
+    {
+      "matricula": "592915",
+      "password_hash": "059e97a77fcd9222059fbb0b9ad66a548cfd87463b388e1ef34a2d9045beb5a1",
+      "role_key": "gerente",
+      "ativo": true
+    },
+    {
+      "matricula": "591626",
+      "password_hash": "38805d3e78bc7d949d87da6f38d6ef3ebc8c25afca84adb4bea48758feebd9a1",
+      "role_key": "gerente",
+      "ativo": true
+    }
+  ]
+}

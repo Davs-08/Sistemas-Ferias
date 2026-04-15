@@ -1,0 +1,4 @@
+INFO:     Started server process [18700]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://192.168.20.123:8000 (Press CTRL+C to quit)
