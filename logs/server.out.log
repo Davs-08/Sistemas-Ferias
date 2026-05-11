@@ -1,7 +1,1 @@
-INFO:     192.168.20.123:54987 - "GET /assets/index-sVBwOY88.js HTTP/1.1" 304 Not Modified
-INFO:     192.168.20.123:52582 - "GET /assets/index-CZURLp86.css HTTP/1.1" 304 Not Modified
-INFO:     192.168.20.123:52582 - "GET /assets/Vertical-B2RpGxzX.png HTTP/1.1" 304 Not Modified
-INFO:     192.168.20.123:54987 - "GET /api/notificacoes/9104289 HTTP/1.1" 200 OK
-INFO:     192.168.20.123:52582 - "GET /api/painel-ferias HTTP/1.1" 200 OK
-INFO:     192.168.20.123:51218 - "GET /api/admin/summary HTTP/1.1" 200 OK
-INFO:     192.168.20.123:61802 - "GET /api/solicitacoes/46/formulario-assinado HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60521 - "GET /api/painel-ferias HTTP/1.1" 200 OK

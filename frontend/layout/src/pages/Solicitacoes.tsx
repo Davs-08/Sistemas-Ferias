@@ -13,23 +13,18 @@ type SolicitacoesProps = {
     startDate: string
     daysRequested: number
     acquisitionPeriod: string
-  }) => Promise<void>
-  onEditRequest: (request: VacationRequest) => Promise<void>
-  onPrintRequest: (requestId: number) => void
-  onUploadSignedForm: (requestId: number, file: File) => Promise<void>
-  onOpenSignedForm: (requestId: number) => void
+    requestFormFile?: File | null
+  }) => Promise<number | null>
   currentUserMatricula: string
 }
+
+const FRACTION_OPTIONS = [10, 15, 20, 30]
 
 const Solicitacoes = ({
   employees,
   requests,
   managements,
   onSubmitRequest,
-  onEditRequest,
-  onPrintRequest,
-  onUploadSignedForm,
-  onOpenSignedForm,
   currentUserMatricula,
 }: SolicitacoesProps) => {
   const [selectedManagement, setSelectedManagement] = useState<string>("Todas")
@@ -39,9 +34,7 @@ const Solicitacoes = ({
       return employees
     }
 
-    return employees.filter(
-      (employee) => employee.management === selectedManagement,
-    )
+    return employees.filter((employee) => employee.management === selectedManagement)
   }, [employees, selectedManagement])
 
   const [form, setForm] = useState({
@@ -50,14 +43,17 @@ const Solicitacoes = ({
     daysRequested: 10,
     acquisitionPeriod: selectableEmployees[0]?.availableAcquisitionPeriods[0] ?? "",
   })
+  const [requestFormFile, setRequestFormFile] = useState<File | null>(null)
+  const [dynamicPeriodOptions, setDynamicPeriodOptions] = useState<string[]>([])
+  const [periodBalances, setPeriodBalances] = useState<Record<string, number>>({})
+  const [periodLoadError, setPeriodLoadError] = useState("")
+  const [requiresSignedRequest, setRequiresSignedRequest] = useState(false)
+  const [openPeriodsCount, setOpenPeriodsCount] = useState(0)
 
   const selectedEmployee = useMemo(
     () => selectableEmployees.find((employee) => employee.matricula === form.matricula) ?? null,
     [form.matricula, selectableEmployees],
   )
-
-  const [dynamicPeriodOptions, setDynamicPeriodOptions] = useState<string[]>([])
-  const [periodLoadError, setPeriodLoadError] = useState("")
 
   const employeeBlockedReason = selectedEmployee?.hasPendingRequest
     ? selectedEmployee.requestBlockedReason ?? ""
@@ -68,6 +64,13 @@ const Solicitacoes = ({
   const periodOptions = form.startDate
     ? dynamicPeriodOptions
     : selectedEmployee?.availableAcquisitionPeriods ?? []
+  const selectedPeriodBalance =
+    periodBalances[form.acquisitionPeriod] ?? selectedEmployee?.balance ?? 0
+  const dayOptions = FRACTION_OPTIONS.filter((days) => days <= selectedPeriodBalance)
+  const needsSignedRequest = requiresSignedRequest || !selectedEmployee?.plannedVacation
+  const displayedOpenPeriodsCount = form.startDate
+    ? openPeriodsCount
+    : selectedEmployee?.openAcquisitionPeriodsCount ?? selectedEmployee?.availableAcquisitionPeriods.length ?? 0
 
   const sortedRequests = useMemo(() => {
     const priorityByStatus = {
@@ -77,6 +80,7 @@ const Solicitacoes = ({
       aprovado: 3,
       reprovado: 4,
       finalizado: 5,
+      nao_gozado: 6,
     } as const
 
     return requests
@@ -113,6 +117,7 @@ const Solicitacoes = ({
         matricula: nextEmployee.matricula,
         acquisitionPeriod: nextEmployee.availableAcquisitionPeriods[0] ?? "",
       }))
+      setRequestFormFile(null)
     }
   }, [form.matricula, selectableEmployees])
 
@@ -136,7 +141,10 @@ const Solicitacoes = ({
   useEffect(() => {
     if (!selectedEmployee || !form.startDate) {
       setDynamicPeriodOptions([])
+      setPeriodBalances({})
       setPeriodLoadError("")
+      setRequiresSignedRequest(!selectedEmployee?.plannedVacation)
+      setOpenPeriodsCount(selectedEmployee?.openAcquisitionPeriodsCount ?? 0)
       return
     }
 
@@ -146,9 +154,15 @@ const Solicitacoes = ({
       try {
         const response = await api.get<{
           availablePeriods: string[]
+          periodBalances: Record<string, number>
+          openPeriodsCount: number
+          requiresSignedRequest: boolean
           blockedReason: string
         }>(`/funcionarios/${selectedEmployee.matricula}/periodos-disponiveis`, {
-          params: { data_inicio: form.startDate },
+          params: {
+            data_inicio: form.startDate,
+            viewer_matricula: currentUserMatricula,
+          },
         })
 
         if (cancelled) {
@@ -156,13 +170,23 @@ const Solicitacoes = ({
         }
 
         setDynamicPeriodOptions(response.data.availablePeriods)
+        setPeriodBalances(response.data.periodBalances ?? {})
+        setOpenPeriodsCount(response.data.openPeriodsCount ?? 0)
+        setRequiresSignedRequest(response.data.requiresSignedRequest)
         setPeriodLoadError(response.data.blockedReason)
+        setForm((current) => ({
+          ...current,
+          acquisitionPeriod: response.data.availablePeriods[0] ?? "",
+        }))
       } catch (error: any) {
         if (cancelled) {
           return
         }
 
         setDynamicPeriodOptions([])
+        setPeriodBalances({})
+        setRequiresSignedRequest(!selectedEmployee?.plannedVacation)
+        setOpenPeriodsCount(0)
         setPeriodLoadError(
           error?.response?.data?.detail ?? "Nao foi possivel carregar os periodos aquisitivos.",
         )
@@ -174,34 +198,51 @@ const Solicitacoes = ({
     return () => {
       cancelled = true
     }
-  }, [form.startDate, selectedEmployee])
+  }, [currentUserMatricula, form.startDate, selectedEmployee])
+
+  useEffect(() => {
+    if (!dayOptions.length) {
+      return
+    }
+
+    if (!dayOptions.includes(form.daysRequested)) {
+      setForm((current) => ({
+        ...current,
+        daysRequested: dayOptions[0],
+      }))
+    }
+  }, [dayOptions, form.daysRequested])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (!form.matricula || !form.startDate || !form.acquisitionPeriod || blockedReason) {
+    if (
+      !form.matricula ||
+      !form.startDate ||
+      !form.acquisitionPeriod ||
+      blockedReason ||
+      !dayOptions.includes(form.daysRequested) ||
+      (needsSignedRequest && !requestFormFile)
+    ) {
       return
     }
 
-    await onSubmitRequest(form)
+    const noticeWindow = window.open("about:blank", "_blank")
+    const requestId = await onSubmitRequest({
+      ...form,
+      requestFormFile,
+    })
+    if (requestId && noticeWindow) {
+      noticeWindow.location.href = `/api/solicitacoes/${requestId}/comprovante`
+    } else {
+      noticeWindow?.close()
+    }
     setForm((current) => ({
       ...current,
       startDate: "",
+      daysRequested: dayOptions[0] ?? 10,
     }))
-  }
-
-  const handleSignedFormSelection = async (
-    request: VacationRequest,
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-
-    if (!file) {
-      return
-    }
-
-    await onUploadSignedForm(request.id, file)
+    setRequestFormFile(null)
   }
 
   return (
@@ -210,8 +251,8 @@ const Solicitacoes = ({
         <article className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Nova Solicitacao</p>
-              <h3>Registrar pedido de ferias</h3>
+              <p className="eyebrow">Nova Aquisicao</p>
+              <h3>Registrar ferias para assinatura do aviso</h3>
             </div>
           </div>
 
@@ -234,12 +275,13 @@ const Solicitacoes = ({
               <span>Funcionario</span>
               <select
                 value={form.matricula}
-                onChange={(event) =>
+                onChange={(event) => {
                   setForm((current) => ({
                     ...current,
                     matricula: event.target.value,
                   }))
-                }
+                  setRequestFormFile(null)
+                }}
               >
                 {selectableEmployees.map((employee) => (
                   <option key={employee.matricula} value={employee.matricula}>
@@ -264,44 +306,52 @@ const Solicitacoes = ({
             </label>
 
             <label>
-              <span>Dias solicitados</span>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                value={form.daysRequested}
+              <span>Dias</span>
+              <select
+                value={dayOptions.includes(form.daysRequested) ? String(form.daysRequested) : ""}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
                     daysRequested: Number(event.target.value),
                   }))
                 }
-              />
-            </label>
-
-            <label className="full-span">
-              <span>Periodo aquisitivo</span>
-              <select
-                value={form.acquisitionPeriod}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    acquisitionPeriod: event.target.value,
-                  }))
-                }
-                disabled={periodOptions.length === 0}
+                disabled={dayOptions.length === 0}
               >
-                {periodOptions.length === 0 ? (
-                  <option value="">Nenhum periodo liberado</option>
+                {dayOptions.length === 0 ? (
+                  <option value="">Sem saldo disponivel</option>
                 ) : (
-                  periodOptions.map((period) => (
-                    <option key={period} value={period}>
-                      {period}
+                  dayOptions.map((days) => (
+                    <option key={days} value={days}>
+                      {days} dias
                     </option>
                   ))
                 )}
               </select>
             </label>
+
+            {needsSignedRequest ? (
+              <div className="full-span request-edit-upload">
+                <span>Requerimento de ferias assinado</span>
+                <div className="request-edit-upload-row">
+                  <label className="btn btn-secondary btn-file">
+                    <ActionIcon name="attach" />
+                    Anexar requerimento
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg"
+                      onChange={(event) => setRequestFormFile(event.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  {requestFormFile ? (
+                    <p className="muted request-edit-file-name">{requestFormFile.name}</p>
+                  ) : (
+                    <p className="warning-text request-edit-file-name">
+                      Obrigatorio para ferias nao planejadas.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : null}
 
             {selectedEmployee ? (
               <div className="full-span info-banner">
@@ -310,6 +360,18 @@ const Solicitacoes = ({
                   Status: {selectedEmployee.status}
                   {selectedEmployee.statusNote ? ` - ${selectedEmployee.statusNote}` : ""}
                 </p>
+                <p>
+                  Periodos aquisitivos em aberto:{" "}
+                  <strong>{displayedOpenPeriodsCount}</strong>
+                </p>
+                <p>
+                  Periodo mais antigo para abatimento:{" "}
+                  <strong>{form.acquisitionPeriod || "--"}</strong>
+                </p>
+                <p>
+                  Saldo disponivel nesse periodo:{" "}
+                  <strong>{selectedPeriodBalance > 0 ? selectedPeriodBalance : 0} dia(s)</strong>
+                </p>
                 {blockedReason ? <p>Bloqueio: {blockedReason}</p> : null}
               </div>
             ) : null}
@@ -317,9 +379,14 @@ const Solicitacoes = ({
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={Boolean(blockedReason) || periodOptions.length === 0}
+              disabled={
+                Boolean(blockedReason) ||
+                periodOptions.length === 0 ||
+                dayOptions.length === 0 ||
+                (needsSignedRequest && !requestFormFile)
+              }
             >
-              Enviar para aprovacao
+              Registrar ferias
             </button>
           </form>
         </article>
@@ -328,7 +395,7 @@ const Solicitacoes = ({
           <div className="panel-header">
             <div>
               <p className="eyebrow">Historico recente</p>
-              <h3>Solicitacoes registradas</h3>
+              <h3>Aquisicoes registradas</h3>
             </div>
           </div>
 
@@ -345,25 +412,10 @@ const Solicitacoes = ({
                       Inicio: {formatDateDisplay(request.startDate)} | Periodo aquisitivo:{" "}
                       {request.acquisitionPeriod}
                     </p>
-                    {request.status === "solicitado" ? (
-                      <p className="warning-text">
-                        Aprovado pela gestao. Falta anexar o formulario assinado para concluir.
-                      </p>
-                    ) : null}
-                    {request.status === "em_validacao" ? (
-                      <p className="warning-text">
-                        Formulario assinado anexado. Aguardando validacao final do documento.
-                      </p>
-                    ) : null}
-                    {request.observation ? (
-                      <p className="warning-text">Observacao: {request.observation}</p>
-                    ) : null}
-                    {request.hasSignedForm ? (
-                      <p className="muted">
-                        Formulario assinado anexado em{" "}
-                        {formatDateDisplay(request.signedFormUploadedAt?.slice(0, 10) ?? "")}
-                      </p>
-                    ) : null}
+                    <p className="muted">
+                      Periodo de gozo: {formatDateDisplay(request.startDate)} ate{" "}
+                      {formatDateDisplay(request.endDate)}
+                    </p>
                     {!request.acquisitionPeriodValid ? (
                       <p className="warning-text">{request.validationMessage}</p>
                     ) : null}
@@ -371,67 +423,14 @@ const Solicitacoes = ({
 
                   <div className="request-card-actions-side">
                     <div className="request-card-actions-top">
-                      <span className={`pill pill-${request.status}`}>
-                        {request.status}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-icon-only"
-                        title="Editar"
-                        aria-label="Editar"
-                        onClick={() => void onEditRequest(request)}
-                      >
-                        <ActionIcon name="edit" />
-                      </button>
+                      <span className={`pill pill-${request.status}`}>{request.status}</span>
                     </div>
-
-                    {request.status === "solicitado" ||
-                    request.status === "em_validacao" ||
-                    request.status === "aprovado" ||
-                    request.status === "finalizado" ? (
-                      <div className="request-card-actions-bottom">
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-icon-only"
-                          title="Imprimir termo"
-                          aria-label="Imprimir termo"
-                          onClick={() => onPrintRequest(request.id)}
-                        >
-                          <ActionIcon name="print" />
-                        </button>
-                        {request.status === "solicitado" ? (
-                          <label
-                            className="btn btn-secondary btn-file btn-icon-only"
-                            title="Anexar assinado"
-                            aria-label="Anexar assinado"
-                          >
-                            <ActionIcon name="attach" />
-                            <input
-                              type="file"
-                              accept=".pdf,.png,.jpg,.jpeg"
-                              onChange={(event) => void handleSignedFormSelection(request, event)}
-                            />
-                          </label>
-                        ) : null}
-                        {request.hasSignedForm ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-icon-only"
-                            title="Abrir anexo"
-                            aria-label="Abrir anexo"
-                            onClick={() => onOpenSignedForm(request.id)}
-                          >
-                            <ActionIcon name="attach" />
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
                   </div>
                 </div>
               </div>
             ))}
             {sortedRequests.length === 0 ? (
-              <p className="empty-state">Nenhuma solicitacao enviada por voce ainda.</p>
+              <p className="empty-state">Nenhuma aquisicao enviada por voce ainda.</p>
             ) : null}
           </div>
         </article>

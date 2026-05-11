@@ -13,9 +13,7 @@ const Header = ({ user, onLogout }: HeaderProps) => {
     { to: "/funcionarios", label: "Funcionários" },
     ...(user?.permissions.canRequest ? [{ to: "/solicitacoes", label: "Aquisições" }] : []),
     ...(user?.permissions.canApprove ? [{ to: "/aprovacoes", label: "Aprovações" }] : []),
-    ...(user?.permissions.canManageEmployees || user?.permissions.canManageUsers
-      ? [{ to: "/administracao", label: "Cadastro" }]
-      : []),
+    ...(user?.roleKey === "manager" ? [{ to: "/administracao", label: "Cadastro" }] : []),
   ]
 
   return (

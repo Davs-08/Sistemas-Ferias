@@ -4,8 +4,8 @@
       "key": "gerente",
       "name": "Gerente",
       "canRequest": true,
-      "canApprove": false,
-      "canManageEmployees": true,
+      "canApprove": true,
+      "canManageEmployees": false,
       "canManageUsers": false
     },
     {
@@ -36,63 +36,91 @@
   "users": [
     {
       "matricula": "9104289",
-      "password_hash": "fca0d1af034da2b06106c20bc373d912755bba5cfd38ebbf75473240d7a52538",
+      "password_hash": "pbkdf2_sha256$260000$f4783073fcf088a8c17f6574b1cbc07e$d473de4ef91518c4e1903579b05d3d5036993a20b5c7230d2eb8106e15e0daed",
       "role_key": "manager",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "206580",
-      "password_hash": "8487dab171cf4ff6f20691c4a1881ba59cb78d9935b8c835a8bc467cae39687f",
+      "password_hash": "pbkdf2_sha256$260000$2b7079345261ca5d68aec52d4ed10993$c324fa89beb2d31d2fafeabfc96dd5984ac2d67387fe3de6ea391cb962d2c05c",
       "role_key": "manager",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "916286",
-      "password_hash": "e8d3c475dbcd326d0f4b8bfd74aca63f956523e6e137e9ce1b6a3507811d0004",
+      "password_hash": "pbkdf2_sha256$260000$1f501e80bf9600481c0ea824c914a486$bdab89002389d2e2212379ef403e4373776c50d4df8a0b9bbd43047f66b549a3",
       "role_key": "manager",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "209040",
-      "password_hash": "834aed565a1d429748c0345cc99a5cd2b25ac55821bde447cfc336fe991fa923",
+      "password_hash": "pbkdf2_sha256$260000$d10573c6cf310504b86eed5c9b5b0150$aa0b24425200c6408a372d4c7898c35c3bb4206059a664239007ca942cd26268",
       "role_key": "manager",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "592028",
-      "password_hash": "8af94db261aa8014ce0292b10c286912c960b7332f0bb4f3bfdd071c1afbf5cb",
+      "password_hash": "pbkdf2_sha256$260000$8dc236124cb3966e4456eedd0bc7c168$98fec98fe013b027b07249af6ab6aaf7760bf92330617f55576967c60c00f9a4",
       "role_key": "diretor",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "591657",
-      "password_hash": "14c129ddd78c1028e0d3c2026967db72ec4649c5ae7c000aa0f22bc94c107dd3",
+      "password_hash": "pbkdf2_sha256$260000$f6763596e01a34c28e6bea817d5d7d8f$910f6273d146fec5cfdcc27685cd86bf01ec435f0abb8048dc33d18519b34312",
       "role_key": "gerente",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "916916",
-      "password_hash": "044b25cf23455dffd747f4df61237d06458da6c687a19e9f8912db3cba82fc0a",
+      "password_hash": "pbkdf2_sha256$260000$a0afcf8985a669f9254bd62446164aeb$0a3128b394b041069c4e987e1860035d69f1a959d3422191813a52f534b0d7c0",
       "role_key": "gerente",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "591742",
-      "password_hash": "edfd6e0a2b332e669a013e0702a4b62f6a2732e2f8863035177f8054b936bc4f",
+      "password_hash": "pbkdf2_sha256$260000$743d0a25f34396c92f173c6acff152c0$6ea8bbf90cff0b6b8ba03f1a45a900407ad3305825ce902380d8e8c1f7dc0e79",
       "role_key": "secretaria_executiva",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "592915",
-      "password_hash": "059e97a77fcd9222059fbb0b9ad66a548cfd87463b388e1ef34a2d9045beb5a1",
+      "password_hash": "pbkdf2_sha256$260000$fbd6544810855f5be615b1b71e83a2c2$5555d1431cfe39ee4342748c0ba91e5a501f680675f8ce4e14beabb6a0577e24",
       "role_key": "gerente",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     },
     {
       "matricula": "591626",
-      "password_hash": "38805d3e78bc7d949d87da6f38d6ef3ebc8c25afca84adb4bea48758feebd9a1",
+      "password_hash": "pbkdf2_sha256$260000$4f7503c38ef629f2fcb66513f07ec16a$c17085e3c95d3a78819cffa2008b6c580529f187be34363f2ff96afbe2c9e8ae",
       "role_key": "gerente",
-      "ativo": true
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
+    },
+    {
+      "matricula": "5929544",
+      "password_hash": "pbkdf2_sha256$260000$fe48c4f3149d63a8831c344174d42e62$470ad2016f3c207f0ebf841f7b1777818f518cbe865363a7d36aec6f5e366c6a",
+      "role_key": "gerente",
+      "ativo": true,
+      "must_change_password": true,
+      "password_updated_at": ""
     }
   ]
 }

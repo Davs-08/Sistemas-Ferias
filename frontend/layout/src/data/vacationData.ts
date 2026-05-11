@@ -14,6 +14,7 @@ export type Employee = {
   hasPendingRequest?: boolean
   canAccessSystem?: boolean
   availableAcquisitionPeriods: string[]
+  openAcquisitionPeriodsCount?: number
   currentVacation?: {
     startDate: string
     endDate: string
@@ -25,7 +26,11 @@ export type Employee = {
   plannedVacation?: {
     startDate: string
     endDate: string
+    gozoStartDate?: string
     acquisitionPeriod?: string
+    acquisitionPeriodStart?: string
+    acquisitionPeriodEnd?: string
+    expiryDate?: string
   } | null
 }
 
@@ -36,6 +41,14 @@ export type RequestStatus =
   | "aprovado"
   | "reprovado"
   | "finalizado"
+  | "nao_gozado"
+
+export type EditRequestStatus =
+  | "pendente_requerimento"
+  | "pendente_assinatura"
+  | "em_validacao"
+  | "aprovado"
+  | "reprovado"
 
 export type VacationRequest = {
   id: number
@@ -57,9 +70,32 @@ export type VacationRequest = {
   requesterMatricula?: string
   requesterName?: string
   observation?: string
+  requestFormFileName?: string
+  requestFormUploadedAt?: string
+  hasRequestForm?: boolean
   signedFormFileName?: string
   signedFormUploadedAt?: string
   hasSignedForm?: boolean
+  vacationAttestation?: "sim" | "nao" | null
+  vacationAttested?: boolean
+  vacationAttestedAt?: string
+  vacationAttestedByMatricula?: string
+  vacationAttestedByName?: string
+  vacationAttestationObservation?: string
+  editStatus?: EditRequestStatus | null
+  editRequestedStartDate?: string | null
+  editRequestedDays?: number | null
+  editRequestedEndDate?: string | null
+  editRequestFileName?: string
+  editRequestUploadedAt?: string
+  hasEditRequest?: boolean
+  editDocumentFileName?: string
+  editDocumentUploadedAt?: string
+  hasEditDocument?: boolean
+  editObservation?: string
+  editReviewerMatricula?: string
+  editReviewerName?: string
+  editReviewedAt?: string
 }
 
 export type DashboardResponse = {
@@ -90,8 +126,10 @@ export type AuthUser = {
   name: string
   employeeRole: string
   functionRole: string
+  management: string
   roleKey: string
   roleName: string
+  mustChangePassword?: boolean
   permissions: RolePermissions
 }
 
@@ -109,6 +147,7 @@ export type SystemUser = {
   name: string
   employeeRole: string
   functionRole: string
+  management?: string
   roleKey: string
   roleName: string
   ativo: boolean

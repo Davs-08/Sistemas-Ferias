@@ -5,6 +5,10 @@ import { formatDateDisplay } from "../utils/date"
 type FuncionariosProps = {
   employees: Employee[]
   managements: string[]
+  onExportVacationReport: (
+    management?: string,
+    filters?: { employeeStatus?: string },
+  ) => void
 }
 
 const getStatusClassName = (status: Employee["status"]) => {
@@ -34,6 +38,7 @@ const getStatusTooltip = (employee: Employee) => {
 const Funcionarios = ({
   employees,
   managements,
+  onExportVacationReport,
 }: FuncionariosProps) => {
   const [selectedManagement, setSelectedManagement] = useState<string>("Todas")
   const [selectedStatus, setSelectedStatus] = useState<"todos" | Employee["status"]>("todos")
@@ -91,6 +96,18 @@ const Funcionarios = ({
               <option value="Programado">Programado</option>
             </select>
           </label>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() =>
+              onExportVacationReport(selectedManagement, {
+                employeeStatus: selectedStatus,
+              })
+            }
+          >
+            Exportar relatorio Excel
+          </button>
         </div>
       </section>
 
@@ -103,6 +120,7 @@ const Funcionarios = ({
                 <th>Cargo</th>
                 <th>Gerência</th>
                 <th>Status</th>
+                <th>Periodos em aberto</th>
                 <th>Saldo</th>
               </tr>
             </thead>
@@ -125,12 +143,23 @@ const Funcionarios = ({
                       ) : null}
                     </span>
                   </td>
+                  <td>
+                    <span
+                      className={
+                        (employee.openAcquisitionPeriodsCount ?? 0) > 1
+                          ? "pill pill-pendente"
+                          : "pill pill-neutral"
+                      }
+                    >
+                      {employee.openAcquisitionPeriodsCount ?? 0}
+                    </span>
+                  </td>
                   <td>{employee.balance} dias</td>
                 </tr>
               ))}
               {visibleEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     <p className="empty-state">
                       Nenhum funcionário encontrado com os filtros selecionados.
                     </p>

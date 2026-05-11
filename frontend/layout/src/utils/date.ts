@@ -1,4 +1,4 @@
-﻿export const formatDateDisplay = (value?: string | null) => {
+export const formatDateDisplay = (value?: string | null) => {
   if (!value) {
     return "--"
   }
@@ -10,4 +10,18 @@
   }
 
   return `${day}/${month}/${year}`
+}
+
+export const formatMonthYearDisplay = (value?: string | null) => {
+  if (!value) {
+    return "--"
+  }
+
+  const [year, month] = value.split("-")
+
+  if (!year || !month) {
+    return value
+  }
+
+  return `${month}/${year}`
 }

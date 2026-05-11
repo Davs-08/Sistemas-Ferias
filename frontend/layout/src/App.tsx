@@ -8,7 +8,6 @@ import type {
   DashboardResponse,
   Employee,
   NotificationItem,
-  RequestStatus,
   RoleDefinition,
   VacationRequest,
 } from "./data/vacationData"
@@ -16,10 +15,11 @@ import Administracao from "./pages/Administracao"
 import Aprovacoes from "./pages/Aprovacoes"
 import Dashboard from "./pages/Dashboard"
 import Funcionarios from "./pages/Funcionarios"
-import Login from "./pages/Login"
+import Login, { FirstAccessPassword } from "./pages/Login"
 import Solicitacoes from "./pages/Solicitacoes"
 
-const STORAGE_KEY = "serec-auth-user"
+const LEGACY_STORAGE_KEY = "serec-auth-user"
+const STORAGE_KEY = "serec-auth-user-v2"
 
 function App() {
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -28,16 +28,40 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [user, setUser] = useState<AuthUser | null>(() => {
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY)
     const stored = window.localStorage.getItem(STORAGE_KEY)
-    return stored ? (JSON.parse(stored) as AuthUser) : null
+    if (!stored) {
+      return null
+    }
+
+    try {
+      const storedUser = JSON.parse(stored) as AuthUser
+      if (storedUser.mustChangePassword) {
+        window.localStorage.removeItem(STORAGE_KEY)
+        return null
+      }
+      return storedUser
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY)
+      return null
+    }
   })
+  const [firstAccess, setFirstAccess] = useState<{
+    matricula: string
+    senhaAtual: string
+    user: AuthUser
+  } | null>(null)
 
   const loadDashboard = async () => {
     setIsLoading(true)
     setLoadError(null)
 
     try {
-      const response = await api.get<DashboardResponse>("/painel-ferias")
+      const response = await api.get<DashboardResponse>("/painel-ferias", {
+        params: {
+          viewer_matricula: user?.matricula ?? "",
+        },
+      })
       setEmployees(response.data.employees)
       setRequests(response.data.requests)
     } catch {
@@ -80,103 +104,20 @@ function App() {
     }
   }
 
-  const updateRequestStatus = async (
-    id: number,
-    status: RequestStatus,
-    observation = "",
-  ) => {
-    const currentRequest = requests.find((request) => request.id === id)
-
-    if (
-      status === "aprovado" &&
-      (
-        currentRequest?.status === "aprovado" ||
-        currentRequest?.status === "finalizado"
-      )
-    ) {
-      window.alert("Solicitacao ja esta concluida.")
+  const deleteRequest = async (request: VacationRequest) => {
+    const confirmed = window.confirm(
+      `Deseja mesmo excluir as ferias de ${request.employeeName}?`,
+    )
+    if (!confirmed) {
       return
     }
 
     try {
-      const response = await api.post<{ message?: string }>(`/solicitacoes/${id}/status`, {
-        status,
-        observacao: observation,
-        revisor_matricula: user?.matricula ?? "",
-        revisor_nome: user?.name ?? "",
-      })
+      const response = await api.delete<{ message?: string }>(`/solicitacoes/${request.id}`)
       await refreshAll()
-      window.alert(response.data.message ?? "Status atualizado com sucesso.")
+      window.alert(response.data.message ?? "Ferias excluidas com sucesso.")
     } catch (error: any) {
-      window.alert(error?.response?.data?.detail ?? "Nao foi possivel atualizar a solicitacao.")
-    }
-  }
-
-  const normalizeDateInput = (value: string) => {
-    const trimmed = value.trim()
-
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      return trimmed
-    }
-
-    const match = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-    if (!match) {
-      return null
-    }
-
-    const [, day, month, year] = match
-    return `${year}-${month}-${day}`
-  }
-
-  const editRequest = async (request: VacationRequest) => {
-    const startDateInput = window.prompt(
-      "Informe a nova data de inicio (dd/mm/aaaa ou aaaa-mm-dd):",
-      request.startDate,
-    )
-
-    if (startDateInput === null) {
-      return
-    }
-
-    const normalizedStartDate = normalizeDateInput(startDateInput)
-    if (!normalizedStartDate) {
-      window.alert("Data invalida. Use dd/mm/aaaa ou aaaa-mm-dd.")
-      return
-    }
-
-    const daysInput = window.prompt(
-      "Informe a nova quantidade de dias:",
-      String(request.daysRequested),
-    )
-
-    if (daysInput === null) {
-      return
-    }
-
-    const normalizedDays = Number(daysInput)
-    if (!Number.isInteger(normalizedDays) || normalizedDays <= 0) {
-      window.alert("Quantidade de dias invalida.")
-      return
-    }
-
-    const acquisitionPeriodInput = window.prompt(
-      "Informe o novo periodo aquisitivo:",
-      request.acquisitionPeriod,
-    )
-
-    if (acquisitionPeriodInput === null) {
-      return
-    }
-
-    try {
-      await api.put(`/solicitacoes/${request.id}`, {
-        data_inicio: normalizedStartDate,
-        periodo_aquisitivo: acquisitionPeriodInput.trim(),
-        dias: normalizedDays,
-      })
-      await refreshAll()
-    } catch (error: any) {
-      window.alert(error?.response?.data?.detail ?? "Nao foi possivel editar a solicitacao.")
+      window.alert(error?.response?.data?.detail ?? "Nao foi possivel excluir as ferias.")
     }
   }
 
@@ -185,19 +126,46 @@ function App() {
     startDate: string
     daysRequested: number
     acquisitionPeriod: string
+    requestFormFile?: File | null
   }) => {
     try {
-      await api.post("/solicitacoes", {
-        matricula: payload.matricula,
-        data_inicio: payload.startDate,
-        periodo_aquisitivo: payload.acquisitionPeriod,
-        dias: payload.daysRequested,
-        solicitante_matricula: user?.matricula ?? "",
-        solicitante_nome: user?.name ?? "",
-      })
+      let createdRequestId: number | null = null
+      if (payload.requestFormFile) {
+        const formData = new FormData()
+        formData.append("matricula", payload.matricula)
+        formData.append("data_inicio", payload.startDate)
+        formData.append("periodo_aquisitivo", payload.acquisitionPeriod)
+        formData.append("dias", String(payload.daysRequested))
+        formData.append("solicitante_matricula", user?.matricula ?? "")
+        formData.append("solicitante_nome", user?.name ?? "")
+        formData.append("arquivo", payload.requestFormFile)
+
+        const response = await api.post<{ message?: string; requestId?: number }>(
+          "/solicitacoes-com-requerimento",
+          formData,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+            },
+          },
+        )
+        createdRequestId = response.data.requestId ?? null
+      } else {
+        const response = await api.post<{ message?: string; requestId?: number }>("/solicitacoes", {
+          matricula: payload.matricula,
+          data_inicio: payload.startDate,
+          periodo_aquisitivo: payload.acquisitionPeriod,
+          dias: payload.daysRequested,
+          solicitante_matricula: user?.matricula ?? "",
+          solicitante_nome: user?.name ?? "",
+        })
+        createdRequestId = response.data.requestId ?? null
+      }
       await refreshAll()
+      return createdRequestId
     } catch (error: any) {
       window.alert(error?.response?.data?.detail ?? "Nao foi possivel salvar a solicitacao.")
+      return null
     }
   }
 
@@ -207,6 +175,14 @@ function App() {
         matricula,
         senha,
       })
+      if (response.data.user.mustChangePassword) {
+        setFirstAccess({ matricula: response.data.user.matricula, senhaAtual: senha, user: response.data.user })
+        setUser(null)
+        window.localStorage.removeItem(STORAGE_KEY)
+        return
+      }
+
+      setFirstAccess(null)
       setUser(response.data.user)
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(response.data.user))
     } catch (error: any) {
@@ -214,8 +190,28 @@ function App() {
     }
   }
 
+  const handleChangeFirstAccessPassword = async (novaSenha: string) => {
+    if (!firstAccess) {
+      return
+    }
+
+    try {
+      const response = await api.post<{ user: AuthUser }>("/auth/change-password", {
+        matricula: firstAccess.matricula,
+        senha_atual: firstAccess.senhaAtual,
+        nova_senha: novaSenha,
+      })
+      setFirstAccess(null)
+      setUser(response.data.user)
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(response.data.user))
+    } catch (error: any) {
+      window.alert(error?.response?.data?.detail ?? "Nao foi possivel alterar a senha.")
+    }
+  }
+
   const handleLogout = () => {
     setUser(null)
+    setFirstAccess(null)
     window.localStorage.removeItem(STORAGE_KEY)
   }
 
@@ -306,34 +302,188 @@ function App() {
     window.open(`/api/solicitacoes/${requestId}/comprovante`, "_blank", "noopener,noreferrer")
   }
 
-  const uploadSignedForm = async (requestId: number, file: File) => {
+  const postSignedVacationNotice = async (requestId: number, file: File) => {
     const formData = new FormData()
     formData.append("arquivo", file)
 
+    return api.post<{ message?: string }>(`/solicitacoes/${requestId}/formulario-assinado`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    })
+  }
+
+  const uploadSignedVacationNotice = async (requestId: number, file: File) => {
     try {
-      const response = await api.post<{ message?: string }>(
-        `/solicitacoes/${requestId}/formulario-assinado`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        },
-      )
+      const response = await postSignedVacationNotice(requestId, file)
       await refreshAll()
-      window.alert(response.data.message ?? "Formulario assinado anexado com sucesso.")
+      window.alert(response.data.message ?? "Aviso de ferias assinado anexado com sucesso.")
     } catch (error: any) {
-      window.alert(error?.response?.data?.detail ?? "Nao foi possivel anexar o formulario assinado.")
+      window.alert(
+        error?.response?.data?.detail ?? "Nao foi possivel anexar o aviso de ferias assinado.",
+      )
       throw error
     }
   }
 
-  const openSignedForm = (requestId: number) => {
+  const openSignedVacationNotice = (requestId: number) => {
     window.open(
       `/api/solicitacoes/${requestId}/formulario-assinado`,
       "_blank",
       "noopener,noreferrer",
     )
+  }
+
+  const openSignedVacationRequest = (requestId: number) => {
+    window.open(
+      `/api/solicitacoes/${requestId}/requerimento-assinado`,
+      "_blank",
+      "noopener,noreferrer",
+    )
+  }
+
+  const exportVacationReport = (
+    management = "Todas",
+    filters: { employeeStatus?: string } = {},
+  ) => {
+    const params = new URLSearchParams()
+    if (management && management !== "Todas") {
+      params.set("gerencia", management)
+    }
+    if (filters.employeeStatus && filters.employeeStatus !== "todos") {
+      params.set("status_funcionario", filters.employeeStatus)
+    }
+    if (user?.matricula) {
+      params.set("viewer_matricula", user.matricula)
+    }
+
+    const suffix = params.toString()
+    window.open(
+      `/api/relatorios/ferias-em-gozo${suffix ? `?${suffix}` : ""}`,
+      "_blank",
+      "noopener,noreferrer",
+    )
+  }
+
+  const postEditRequestDocument = async (requestId: number, file: File) => {
+    const formData = new FormData()
+    formData.append("arquivo", file)
+
+    return api.post<{ message?: string }>(
+      `/solicitacoes/${requestId}/requerimento-edicao`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      },
+    )
+  }
+
+  const postEditSignedDocument = async (requestId: number, file: File) => {
+    const formData = new FormData()
+    formData.append("arquivo", file)
+
+    return api.post<{ message?: string }>(`/solicitacoes/${requestId}/documento-edicao`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    })
+  }
+
+  const submitRequestEdit = async (payload: {
+    requestId: number
+    startDate: string
+    daysRequested: number
+    file: File
+  }) => {
+    try {
+      await api.post<{ message?: string }>(`/solicitacoes/${payload.requestId}/edicao`, {
+        data_inicio: payload.startDate,
+        dias: payload.daysRequested,
+      })
+    } catch (error: any) {
+      window.alert(error?.response?.data?.detail ?? "Nao foi possivel registrar a alteracao.")
+      throw error
+    }
+
+    try {
+      const response = await postEditRequestDocument(payload.requestId, payload.file)
+      await refreshAll()
+      window.alert(response.data.message ?? "Alteracao registrada e requerimento anexado com sucesso.")
+    } catch (error: any) {
+      await refreshAll()
+      window.alert(
+        `${
+          error?.response?.data?.detail ?? "Nao foi possivel anexar o requerimento da alteracao."
+        } A nova data e a nova quantidade ficaram salvas, aguardando o requerimento.`,
+      )
+      throw error
+    }
+  }
+
+  const uploadEditDocument = async (requestId: number, file: File) => {
+    try {
+      const response = await postEditSignedDocument(requestId, file)
+      await refreshAll()
+      window.alert(response.data.message ?? "Requerimento assinado anexado com sucesso.")
+    } catch (error: any) {
+      window.alert(
+        error?.response?.data?.detail ?? "Nao foi possivel anexar o requerimento assinado.",
+      )
+      throw error
+    }
+  }
+
+  const openEditDocument = (requestId: number) => {
+    window.open(
+      `/api/solicitacoes/${requestId}/documento-edicao`,
+      "_blank",
+      "noopener,noreferrer",
+    )
+  }
+
+  const reviewRequestEdit = async (
+    id: number,
+    status: "aprovado" | "reprovado",
+    observation = "",
+  ) => {
+    try {
+      const response = await api.post<{ message?: string }>(`/solicitacoes/${id}/edicao/status`, {
+        status,
+        observacao: observation,
+        revisor_matricula: user?.matricula ?? "",
+        revisor_nome: user?.name ?? "",
+      })
+      await refreshAll()
+      window.alert(response.data.message ?? "Edicao validada com sucesso.")
+    } catch (error: any) {
+      window.alert(error?.response?.data?.detail ?? "Nao foi possivel validar a edicao.")
+    }
+  }
+
+  const attestVacation = async (request: VacationRequest, enteredVacation: boolean) => {
+    const confirmed = window.confirm(
+      enteredVacation
+        ? `Confirmar que ${request.employeeName} entrou em ferias?`
+        : `Confirmar que ${request.employeeName} nao gozou as ferias? O saldo sera devolvido ao periodo aquisitivo.`,
+    )
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      const response = await api.post<{ message?: string }>(`/solicitacoes/${request.id}/atesto`, {
+        entrou_em_ferias: enteredVacation,
+        observacao: enteredVacation ? "Servidor entrou em ferias." : "Servidor nao gozou as ferias.",
+        revisor_matricula: user?.matricula ?? "",
+        revisor_nome: user?.name ?? "",
+      })
+      await refreshAll()
+      window.alert(response.data.message ?? "Atesto registrado com sucesso.")
+    } catch (error: any) {
+      window.alert(error?.response?.data?.detail ?? "Nao foi possivel registrar o atesto.")
+    }
   }
 
   const nextNotification = notifications.find((notification) => !notification.readAt) ?? null
@@ -356,7 +506,7 @@ function App() {
                     className="btn btn-primary"
                     onClick={() => void markNotificationAsRead(nextNotification.id)}
                   >
-                    Fechar
+                    {nextNotification.type?.startsWith("aviso_gozo:") ? "Dar ciencia" : "Fechar"}
                   </button>
                 </div>
               </section>
@@ -373,19 +523,23 @@ function App() {
               <Route
                 path="/"
                 element={
-                  <Dashboard
-                    employees={employees}
-                    requests={requests}
-                    managements={managements}
-                    onUpdateStatus={updateRequestStatus}
-                    onEditRequest={editRequest}
-                  />
-                }
-              />
+                   <Dashboard
+                     employees={employees}
+                     requests={requests}
+                     managements={managements}
+                     onSubmitEditRequest={submitRequestEdit}
+                     onExportVacationReport={exportVacationReport}
+                    />
+                  }
+                />
               <Route
                 path="/funcionarios"
                 element={
-                  <Funcionarios employees={employees} managements={managements} />
+                  <Funcionarios
+                    employees={employees}
+                    managements={managements}
+                    onExportVacationReport={exportVacationReport}
+                  />
                 }
               />
               <Route
@@ -398,10 +552,6 @@ function App() {
                           requests={requests}
                           managements={managements}
                           onSubmitRequest={addRequest}
-                          onEditRequest={editRequest}
-                          onPrintRequest={printApprovedRequest}
-                          onUploadSignedForm={uploadSignedForm}
-                          onOpenSignedForm={openSignedForm}
                           currentUserMatricula={user.matricula}
                         />
                       )
@@ -416,11 +566,18 @@ function App() {
                         <Aprovacoes
                           requests={requests}
                           managements={managements}
-                          onUpdateStatus={updateRequestStatus}
-                          onEditRequest={editRequest}
+                          onSubmitEditRequest={submitRequestEdit}
+                          onDeleteRequest={deleteRequest}
                           onPrintRequest={printApprovedRequest}
-                          onUploadSignedForm={uploadSignedForm}
-                          onOpenSignedForm={openSignedForm}
+                          onUploadSignedForm={uploadSignedVacationNotice}
+                          onOpenSignedForm={openSignedVacationNotice}
+                          onOpenRequestForm={openSignedVacationRequest}
+                          onUploadEditDocument={uploadEditDocument}
+                          onOpenEditDocument={openEditDocument}
+                          onReviewEdit={reviewRequestEdit}
+                          onAttestVacation={attestVacation}
+                          currentUserRoleKey={user.roleKey}
+                          onExportVacationReport={exportVacationReport}
                         />
                       )
                     : <Navigate to="/" replace />
@@ -429,7 +586,7 @@ function App() {
               <Route
                 path="/administracao"
                 element={
-                  user.permissions.canManageEmployees || user.permissions.canManageUsers
+                  user.roleKey === "manager"
                     ? (
                         <Administracao
                           canManageEmployees={user.permissions.canManageEmployees}
@@ -452,7 +609,21 @@ function App() {
         </div>
       ) : (
         <Routes>
-          <Route path="/login" element={<Login onLogin={handleLogin} />} />
+          <Route
+            path="/login"
+            element={
+              firstAccess
+                ? (
+                    <FirstAccessPassword
+                      matricula={firstAccess.matricula}
+                      employeeName={firstAccess.user.name}
+                      onChangePassword={handleChangeFirstAccessPassword}
+                      onBackToLogin={() => setFirstAccess(null)}
+                    />
+                  )
+                : <Login onLogin={handleLogin} />
+            }
+          />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       )}

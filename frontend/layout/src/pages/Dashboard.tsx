@@ -1,28 +1,35 @@
 import { useMemo, useState } from "react"
 import ActionIcon from "../components/ActionIcon"
-import type { Employee, RequestStatus, VacationRequest } from "../data/vacationData"
-import { formatDateDisplay } from "../utils/date"
+import EditVacationInlineForm from "../components/EditVacationInlineForm"
+import type { Employee, VacationRequest } from "../data/vacationData"
+import { formatDateDisplay, formatMonthYearDisplay } from "../utils/date"
 
 type DashboardProps = {
   employees: Employee[]
   requests: VacationRequest[]
   managements: string[]
-  onUpdateStatus: (id: number, status: RequestStatus, observation?: string) => void
-  onEditRequest: (request: VacationRequest) => Promise<void>
+  onSubmitEditRequest: (payload: {
+    requestId: number
+    startDate: string
+    daysRequested: number
+    file: File
+  }) => Promise<void>
+  onExportVacationReport: (management?: string) => void
 }
 
 const Dashboard = ({
   employees,
   requests,
   managements,
-  onUpdateStatus,
-  onEditRequest,
+  onSubmitEditRequest,
+  onExportVacationReport,
 }: DashboardProps) => {
   const [selectedManagement, setSelectedManagement] = useState<string>("Todas")
   const [activeShortcut, setActiveShortcut] = useState<
     "onVacation" | "pendingRequests" | "upcoming" | "planned" | null
   >(null)
   const [selectedMonth, setSelectedMonth] = useState<string>("todos")
+  const [editingRequestId, setEditingRequestId] = useState<number | null>(null)
   const [collapsedManagements, setCollapsedManagements] = useState<Record<string, boolean>>(
     () =>
       employees.reduce<Record<string, boolean>>((acc, employee) => {
@@ -50,7 +57,7 @@ const Dashboard = ({
   )
 
   const pendingRequests = filteredRequests.filter((request) =>
-    ["pendente", "em_validacao"].includes(request.status),
+    ["pendente_requerimento", "pendente_assinatura", "em_validacao"].includes(request.editStatus ?? ""),
   )
   const onVacation = filteredEmployees.filter((employee) => employee.status === "Em ferias")
   const upcoming = filteredEmployees.filter((employee) => employee.status === "Programado")
@@ -89,13 +96,15 @@ const Dashboard = ({
 
     if (activeShortcut === "pendingRequests") {
       return {
-        title: "Solicitacoes pendentes",
-        emptyMessage: "Nenhuma solicitacao pendente nesta gerencia.",
+        title: "Alteracoes pendentes",
+        emptyMessage: "Nenhuma alteracao pendente nesta gerencia.",
         items: pendingRequests.map((request) => ({
           id: String(request.id),
           primary: request.employeeName,
           secondary: `${request.management} - ${request.daysRequested} dias`,
-          meta: `${formatDateDisplay(request.startDate)} ate ${formatDateDisplay(request.endDate)}`,
+          meta: request.editRequestedStartDate
+            ? `Nova previsao: ${formatDateDisplay(request.editRequestedStartDate)}${request.editRequestedDays ? ` (${request.editRequestedDays} dias)` : ""}`
+            : `${formatDateDisplay(request.startDate)} ate ${formatDateDisplay(request.endDate)}`,
         })),
       }
     }
@@ -124,7 +133,8 @@ const Dashboard = ({
           primary: employee.name,
           secondary: `${employee.management} - ${employee.role}`,
           meta: employee.plannedVacation
-            ? `${formatDateDisplay(employee.plannedVacation.startDate)} ate ${formatDateDisplay(employee.plannedVacation.endDate)}`
+            ? employee.plannedVacation.acquisitionPeriod ||
+              `${formatDateDisplay(employee.plannedVacation.startDate)} ate ${formatDateDisplay(employee.plannedVacation.endDate)}`
             : "Programacao nao informada",
         })),
       }
@@ -133,27 +143,6 @@ const Dashboard = ({
     return null
   }, [activeShortcut, onVacationByMonth, pendingRequests, planned, upcoming])
 
-  const handleRejectRequest = async (request: VacationRequest) => {
-    const confirmed = window.confirm(
-      `Deseja mesmo reprovar a solicitacao de ${request.employeeName}?`,
-    )
-
-    if (!confirmed) {
-      return
-    }
-
-    const observation = window.prompt(
-      "Informe a observacao da reprovacao:",
-      "",
-    )
-
-    if (observation === null) {
-      return
-    }
-
-    await onUpdateStatus(request.id, "reprovado", observation)
-  }
-
   const toggleManagement = (management: string) => {
     setCollapsedManagements((current) => ({
       ...current,
@@ -161,27 +150,49 @@ const Dashboard = ({
     }))
   }
 
+  const handleSubmitEdit = async (payload: {
+    requestId: number
+    startDate: string
+    daysRequested: number
+    file: File
+  }) => {
+    await onSubmitEditRequest(payload)
+    setEditingRequestId(null)
+  }
+
+  const isPlannedShortcut = activeShortcut === "planned"
+
   return (
     <main className="page-shell">
       <section className="hero-panel">
         <div>
-          <p className="eyebrow">Painel geral</p>
-          <h2 className="section-title">Filtre a gerencia que quer consultar</h2>
+          <p className="eyebrow">Painel Geral</p>
+          <h2 className="section-title">Filtre a gerência que quer consultar</h2>
         </div>
 
-        <label className="filter-box">
-          <span>Gerencia</span>
-          <select
-            value={selectedManagement}
-            onChange={(event) => setSelectedManagement(event.target.value)}
+        <div className="approvals-filters">
+          <label className="filter-box">
+            <span>Gerência</span>
+            <select
+              value={selectedManagement}
+              onChange={(event) => setSelectedManagement(event.target.value)}
+            >
+              {managements.map((management) => (
+                <option key={management} value={management}>
+                  {management}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => onExportVacationReport(selectedManagement)}
           >
-            {managements.map((management) => (
-              <option key={management} value={management}>
-                {management}
-              </option>
-            ))}
-          </select>
-        </label>
+            Exportar relatório em Excel
+          </button>
+        </div>
       </section>
 
       <section className="stats-grid stats-grid-dashboard">
@@ -192,9 +203,9 @@ const Dashboard = ({
             setActiveShortcut((current) => (current === "onVacation" ? null : "onVacation"))
           }
         >
-          <span className="stat-label">Em ferias</span>
+          <span className="stat-label">Em férias</span>
           <strong className="stat-value">{onVacation.length}</strong>
-          <p className="stat-copy">Funcionarios em gozo de ferias.</p>
+          <p className="stat-copy">Funcionarios em gozo de férias.</p>
         </button>
 
         <button
@@ -206,9 +217,9 @@ const Dashboard = ({
             )
           }
         >
-          <span className="stat-label">Aguardando aprovacao</span>
+          <span className="stat-label">Edicoes pendentes</span>
           <strong className="stat-value">{pendingRequests.length}</strong>
-          <p className="stat-copy">Solicitacoes e documentos aguardando validacao.</p>
+          <p className="stat-copy">Alterações de data aguardando anexo ou validação.</p>
         </button>
 
         <button
@@ -220,7 +231,7 @@ const Dashboard = ({
         >
           <span className="stat-label">Entram em breve</span>
           <strong className="stat-value">{upcoming.length}</strong>
-          <p className="stat-copy">Ferias aprovadas e futuras.</p>
+          <p className="stat-copy">Férias aprovadas e futuras.</p>
         </button>
 
         <button
@@ -230,9 +241,9 @@ const Dashboard = ({
             setActiveShortcut((current) => (current === "planned" ? null : "planned"))
           }
         >
-          <span className="stat-label">Programacao anual</span>
+          <span className="stat-label">Programação anual</span>
           <strong className="stat-value">{planned.length}</strong>
-          <p className="stat-copy">Programado anteriormente para comparacao.</p>
+          <p className="stat-copy">Programado anteriormente para comparação.</p>
         </button>
       </section>
 
@@ -240,26 +251,64 @@ const Dashboard = ({
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Descricao</p>
+              <p className="eyebrow">Descrição</p>
               <h3>{shortcutContent.title}</h3>
             </div>
           </div>
 
-          <div className="shortcut-list">
-            {shortcutContent.items.length === 0 ? (
+          {isPlannedShortcut ? (
+            planned.length === 0 ? (
               <p className="empty-state">{shortcutContent.emptyMessage}</p>
             ) : (
-              shortcutContent.items.map((item) => (
-                <div key={item.id} className="shortcut-item">
-                  <div>
-                    <strong>{item.primary}</strong>
-                    <p>{item.secondary}</p>
+              <div className="table-wrap shortcut-table-wrap">
+                <table className="data-table shortcut-data-table">
+                  <thead>
+                    <tr>
+                      <th>Funcionário</th>
+                      <th>Gerência</th>
+                      <th>Período aquisitivo</th>
+                      <th>Início do periodo</th>
+                      <th>Fim do período</th>
+                      <th>Vencimento do períoodo</th>
+                      <th>Início previsto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {planned.map((employee) => (
+                      <tr key={employee.matricula}>
+                        <td>
+                          <strong>{employee.name}</strong>
+                          <p className="table-note">{employee.role}</p>
+                        </td>
+                        <td>{employee.management}</td>
+                        <td>{employee.plannedVacation?.acquisitionPeriod || "--"}</td>
+                        <td>{formatDateDisplay(employee.plannedVacation?.startDate)}</td>
+                        <td>{formatDateDisplay(employee.plannedVacation?.endDate)}</td>
+                        <td>{formatDateDisplay(employee.plannedVacation?.expiryDate)}</td>
+                        <td>{formatMonthYearDisplay(employee.plannedVacation?.gozoStartDate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            <div className="shortcut-list">
+              {shortcutContent.items.length === 0 ? (
+                <p className="empty-state">{shortcutContent.emptyMessage}</p>
+              ) : (
+                shortcutContent.items.map((item) => (
+                  <div key={item.id} className="shortcut-item">
+                    <div>
+                      <strong>{item.primary}</strong>
+                      <p>{item.secondary}</p>
+                    </div>
+                    <span className="shortcut-meta">{item.meta}</span>
                   </div>
-                  <span className="shortcut-meta">{item.meta}</span>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
+          )}
         </section>
       ) : null}
 
@@ -268,13 +317,13 @@ const Dashboard = ({
           <div className="panel-header">
             <div>
               <p className="eyebrow">Fila</p>
-              <h3>Pedidos para aprovar ou reprovar</h3>
+              <h3>Alteracoes que exigem atencao</h3>
             </div>
           </div>
 
           <div className="request-stack">
             {pendingRequests.length === 0 ? (
-              <p className="empty-state">Nao ha solicitacoes pendentes nesta gerencia.</p>
+              <p className="empty-state">Nao ha alteracoes pendentes nesta gerencia.</p>
             ) : (
               pendingRequests.map((request) => (
                 <div key={request.id} className="request-card">
@@ -282,7 +331,13 @@ const Dashboard = ({
                     <div className="request-card-head">
                       <div className="request-title-row">
                         <strong>{request.employeeName}</strong>
-                        <span className="pill pill-pending">Pendente</span>
+                        <span className="pill pill-pending">
+                          {request.editStatus === "em_validacao"
+                            ? "Em validacao"
+                            : request.editStatus === "pendente_assinatura"
+                              ? "Aguardando assinatura"
+                              : "Aguardando requerimento"}
+                        </span>
                       </div>
                       <details className="options-menu">
                         <summary
@@ -295,11 +350,12 @@ const Dashboard = ({
                           <button
                             type="button"
                             className="options-item"
-                            onClick={() => void onEditRequest(request)}
+                            onClick={() => setEditingRequestId(request.id)}
+                            disabled={request.editStatus === "em_validacao"}
                           >
                             <span className="options-item-content">
                               <ActionIcon name="edit" />
-                              <span>Editar</span>
+                              <span>Editar data</span>
                             </span>
                           </button>
                         </div>
@@ -313,28 +369,42 @@ const Dashboard = ({
                     <p className="muted">
                       Periodo aquisitivo: {request.acquisitionPeriod}
                     </p>
+                    {request.editRequestedStartDate ? (
+                      <p className="warning-text">
+                        Nova previsao solicitada: {formatDateDisplay(request.editRequestedStartDate)}
+                        {request.editRequestedEndDate
+                          ? ` ate ${formatDateDisplay(request.editRequestedEndDate)}`
+                          : ""}
+                        {request.editRequestedDays ? ` (${request.editRequestedDays} dias)` : ""}
+                      </p>
+                    ) : null}
+                    {request.hasEditRequest && !request.hasEditDocument ? (
+                      <p className="muted">
+                        Requerimento inicial ja anexado. Falta a versao assinada pela gerencia.
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="action-row">
                     <button
                       type="button"
-                      className="btn btn-approve btn-icon-only"
-                      title="Aprovar"
-                      aria-label="Aprovar"
-                      onClick={() => onUpdateStatus(request.id, "aprovado")}
+                      className="btn btn-secondary btn-icon-only"
+                      title="Editar alteracao"
+                      aria-label="Editar alteracao"
+                      onClick={() => setEditingRequestId(request.id)}
+                      disabled={request.editStatus === "em_validacao"}
                     >
-                      <ActionIcon name="approve" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-reject btn-icon-only"
-                      title="Reprovar"
-                      aria-label="Reprovar"
-                      onClick={() => void handleRejectRequest(request)}
-                    >
-                      <ActionIcon name="reject" />
+                      <ActionIcon name="edit" />
                     </button>
                   </div>
+
+                  {editingRequestId === request.id ? (
+                    <EditVacationInlineForm
+                      request={request}
+                      onCancel={() => setEditingRequestId(null)}
+                      onSubmitEdit={handleSubmitEdit}
+                    />
+                  ) : null}
                 </div>
               ))
             )}
@@ -438,10 +508,16 @@ const Dashboard = ({
                         <strong>{employee.name}</strong>
                         <p>{employee.role}</p>
                         {employee.plannedVacation ? (
-                          <p className="management-planning">
-                            Programacao anual: {formatDateDisplay(employee.plannedVacation.startDate)} ate{" "}
-                            {formatDateDisplay(employee.plannedVacation.endDate)}
-                          </p>
+                          <>
+                            <p className="management-planning">
+                              Periodo aquisitivo: {employee.plannedVacation.acquisitionPeriod || "--"} (
+                              {formatDateDisplay(employee.plannedVacation.startDate)} ate{" "}
+                              {formatDateDisplay(employee.plannedVacation.endDate)})
+                            </p>
+                            <p className="management-planning">
+                              Mes previsto de inicio: {formatMonthYearDisplay(employee.plannedVacation.gozoStartDate)}
+                            </p>
+                          </>
                         ) : (
                           <p className="management-planning muted">Programacao anual nao cadastrada.</p>
                         )}

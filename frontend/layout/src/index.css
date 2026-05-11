@@ -80,20 +80,13 @@ textarea {
   flex-shrink: 0;
   border-radius: 16px;
   text-decoration: none;
-  background: linear-gradient(135deg, rgba(249, 211, 20, 0.18), rgba(255, 255, 255, 0.92));
   border: none;
-  box-shadow: 0 12px 26px rgba(30, 73, 153, 0.12);
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
     border-color 0.2s ease;
 }
 
-.home-button:hover {
-  transform: translateY(-1px);
-  border-color: rgba(248, 184, 20, 0.5);
-  box-shadow: 0 16px 30px rgba(30, 73, 153, 0.18);
-}
 
 .home-button:focus-visible {
   outline: 15px solid var(--brand-blue);
@@ -122,12 +115,14 @@ textarea {
 }
 
 .eyebrow {
-  margin: 0 0 6px;
-  font-size: 0.78rem;
+  margin: 0 0 15px;
+  font-size: 15.rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--brand-amber);
+  align-items: center;
+  margin-left: 90px;
 }
 
 .topbar-nav {
@@ -224,6 +219,13 @@ textarea {
   font-size: clamp(1.6rem, 2vw, 2.2rem);
   font-weight: 800;
 }
+
+.logo-login{
+    max-width: 190px;
+    max-height: 190px;
+    margin-left: 140px;
+}
+
 
 .section-copy,
 .muted,
@@ -349,6 +351,15 @@ textarea {
   font-weight: 700;
   color: var(--brand-blue);
   text-align: right;
+}
+
+.shortcut-table-wrap {
+  margin-top: 4px;
+}
+
+.table-note {
+  margin: 6px 0 0;
+  color: var(--text-soft);
 }
 
 .stat-card.sand {
@@ -700,7 +711,10 @@ textarea {
 }
 
 .pill-pendente,
-.pill-pending {
+.pill-pending,
+.pill-pendente_documento,
+.pill-pendente_requerimento,
+.pill-pendente_assinatura {
   background: rgba(249, 211, 20, 0.24);
   color: #8b5d00;
 }
@@ -728,6 +742,11 @@ textarea {
 .pill-finalizado {
   background: rgba(30, 73, 153, 0.16);
   color: #1e4999;
+}
+
+.pill-nao_gozado {
+  background: rgba(198, 40, 40, 0.16);
+  color: #9b1c1c;
 }
 
 .timeline-grid,
@@ -871,6 +890,41 @@ textarea {
   margin: 8px 0 0;
 }
 
+.request-edit-shell {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(30, 73, 153, 0.06), rgba(255, 255, 255, 0.94));
+  box-shadow: inset 0 0 0 1px rgba(30, 73, 153, 0.08);
+}
+
+.request-edit-grid {
+  align-items: end;
+}
+
+.request-edit-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.request-edit-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.request-edit-file-name {
+  margin: 0;
+}
+
+.request-edit-actions {
+  margin-top: 0;
+}
+
 .warning-text {
   margin: 10px 0 0;
   color: #b45309;
@@ -891,7 +945,7 @@ textarea {
 
 .action-row-grid-two {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px;
   margin-top: 0;
   align-items: stretch;
@@ -909,6 +963,62 @@ textarea {
   min-height: 46px;
   padding: 12px 18px;
   text-align: center;
+}
+
+.approval-notes-toggle {
+  min-width: 132px;
+}
+
+.approval-notes-panel {
+  margin-top: 10px;
+  padding: 18px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(30, 73, 153, 0.05), rgba(255, 255, 255, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(30, 73, 153, 0.08);
+}
+
+.approval-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.approval-note-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(30, 73, 153, 0.08);
+}
+
+.approval-note-card strong {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--text-strong);
+}
+
+.approval-note-card p {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.approval-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.approval-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.approval-note-field span {
+  font-weight: 700;
+  color: var(--text-strong);
 }
 
 .login-shell {
@@ -1144,6 +1254,7 @@ textarea {
   .action-row-grid-two {
     width: 100%;
     justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .action-row .btn,
@@ -1211,6 +1322,10 @@ textarea {
 
   .document-modal {
     padding: 20px;
+  }
+
+  .approval-notes-grid {
+    grid-template-columns: 1fr;
   }
 
   .document-preview-shell,
